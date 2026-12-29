@@ -1,5 +1,5 @@
 // Réseau d'abord, copie locale si hors connexion
-const C='dutch-1',F=['./','fonts.css','f0.woff2','f1.woff2','peerjs.min.js','net.js','icon-180.png','icon-192.png','manifest.webmanifest'];
+const C='dutch-2',F=['./','fonts.css','f0.woff2','f1.woff2','peerjs.min.js','net.js','icon-180.png','icon-192.png','manifest.webmanifest'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;
