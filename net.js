@@ -6,13 +6,15 @@ const R=r=>of(store,r,()=>new Map),fire=r=>{for(const f of [...(subs.get(r)||[])
 const peers=r=>[...R(r)].map(([id,x])=>({peer:id,by:null,isMe:id===peer?.id,sameTab:id===peer?.id,kind:'viewer',guest:false,presence:x.p,updatedAt:x.at}));
 const put=(r,id,p)=>{R(r).set(id,{p,at:Date.now()});fire(r)},drop=id=>{for(const[r,m]of store)if(m.delete(id))fire(r)};
 const tx=(c,m)=>{try{c&&c.open&&c.send(m)}catch{}},cast=(m,but)=>{for(const[id,c]of conns)if(id!==but)tx(c,m)};
+// Un invité n'écrit que dans cette table et ne peut jamais se faire passer pour l'hôte.
+const guest=m=>(m.r==='t-'+code||/^\.[1-3]$/.test(m.r.slice(8))&&m.r.startsWith('t-'+code))&&m.p.role!=='h';
 const valid=m=>m&&typeof m==='object'&&(m.t!=='p'||typeof m.r==='string'&&/^t-[a-z0-9.]{1,20}$/.test(m.r)&&m.p&&typeof m.p==='object'&&JSON.stringify(m.p).length<8192);
 function start(id){return new Promise((ok,no)=>{const p=id?new Peer(id,window.PEER_OPTS||{}):new Peer(window.PEER_OPTS||{});let done=0;const t=setTimeout(()=>{if(!done){done=1;p.destroy();no(fail('offline'))}},15e3);
  p.on('open',()=>{if(!done){done=1;clearTimeout(t);peer=p;ok(p)}});
  p.on('error',e=>{if(!done){done=1;clearTimeout(t);p.destroy();no(fail(e.type))}else if(e.type==='peer-unavailable')p.emit('nohost')});
  p.on('disconnected',()=>setTimeout(()=>{if(!p.destroyed&&p.disconnected)try{p.reconnect()}catch{}},2000))})}
 function accept(c){const id=c.peer;c.last=Date.now();c.on('open',()=>{if(conns.size>=12&&!conns.has(id))return c.close();conns.get(id)?.close();conns.set(id,c);for(const[r,m]of store)for(const[i,x]of m)tx(c,{t:'p',r,id:i,p:x.p})});
- c.on('data',m=>{c.last=Date.now();if(!valid(m))return;if(m.t==='p'&&conns.get(id)===c){put(m.r,id,m.p);cast({t:'p',r:m.r,id,p:m.p},id)}});
+ c.on('data',m=>{c.last=Date.now();if(!valid(m))return;if(m.t==='p'&&conns.get(id)===c&&guest(m)){put(m.r,id,m.p);cast({t:'p',r:m.r,id,p:m.p},id)}});
  c.on('close',()=>lost(id,c));c.on('error',()=>lost(id,c))}
 function lost(id,c){if(conns.get(id)!==c)return;conns.delete(id);drop(id);cast({t:'bye',id})}
 function dial(){return new Promise((ok,no)=>{const c=peer.connect(PFX+code,{reliable:true,serialization:'json'});let done=0;const end=(f,x)=>{if(!done){done=1;clearTimeout(t);peer?.off('nohost',nh);f(x)}},nh=()=>end(no,fail('no_table')),t=setTimeout(()=>{c.close();end(no,fail('offline'))},14e3);peer.on('nohost',nh);
